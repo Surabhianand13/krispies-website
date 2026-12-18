@@ -4426,6 +4426,22 @@ textarea.chk-input { resize: vertical; min-height: 80px; }
 .chk-mode-btn:first-child { border-right: 1px solid var(--border-gold); }
 .chk-mode-btn.active { background: var(--gold-faint); color: var(--gold); }
 
+/* ── Map pin section ── */
+.chk-map-frame {
+  height: 220px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-gold);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.chk-map-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 0 0 10px;
+}
+#chkMapSection { margin-bottom: 14px; }
+
 /* ── Location button ── */
 .chk-loc-btn {
   width: 100%; padding: 12px;

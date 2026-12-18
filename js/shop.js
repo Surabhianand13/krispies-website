@@ -1145,6 +1145,7 @@ function openCheckout(productId, overrideProduct) {
 }
 
 function closeCheckout() {
+  if (_chkMap) { _chkMap.remove(); _chkMap = null; _chkMapMarker = null; }
   document.getElementById('checkoutOverlay').classList.remove('open');
   document.body.style.overflow = '';
 }
@@ -1177,6 +1178,7 @@ function _chkRenderStep(step) {
         if (btn) { btn.disabled = false; btn.textContent = 'Pay Online (Razorpay)'; }
       }).then(id => { _chkTurnstileWidgetId = id; });
     }
+    _chkInitMap();
   }
 }
 
@@ -1479,7 +1481,13 @@ function _chkStep2Next() {
 /* ════ STEP 3: Delivery & Payment ════ */
 function _chkStep3() {
   return `
-    <div class="chk-delivery-note">📍 We deliver to all Hyderabad pincodes &nbsp;·&nbsp; Same day delivery on orders placed before 2 PM</div>
+    <div class="chk-delivery-note">📍 We deliver across Hyderabad &nbsp;·&nbsp; Same day delivery on orders placed before 2 PM</div>
+    <div id="chkMapSection">
+      <div id="chkLeafletMap" class="chk-map-frame"></div>
+      <p class="chk-map-hint">Tap the map or drag the pin to your exact delivery spot</p>
+      <button class="chk-loc-btn" id="chkLocBtn" onclick="_chkDetectLoc()">📍 Use My Current Location</button>
+      <div class="chk-loc-status" id="chkLocStatus"></div>
+    </div>
     <div id="chkDelivSection">${_chkDeliveryHTML()}</div>`;
 }
 
@@ -1524,18 +1532,6 @@ function _chkDeliveryHTML() {
 
   const allOutOfRange = hasLoc && storeList.every(s => s.km !== null && s.km > MAX_DELIVERY_KM);
   const storesHTML = `
-    <div class="chk-loc-search-wrap">
-      <div class="chk-loc-search-row">
-        <input id="chkLocSearchInput" class="chk-input" placeholder="Search your area (e.g. Banjara Hills)"
-          autocomplete="off" oninput="_chkLocSearchType(this.value)" style="flex:1">
-      </div>
-      <div id="chkLocSearchDrop" class="chk-loc-dropdown"></div>
-    </div>
-    <div class="chk-loc-or">or</div>
-    <button class="chk-loc-btn" id="chkLocBtn" onclick="_chkDetectLoc()" style="margin-bottom:12px;">
-      📍 ${hasLoc ? 'Re-detect My Location' : 'Use My Current Location'}
-    </button>
-    <div class="chk-loc-status" id="chkLocStatus" style="margin-bottom:${hasLoc?'0':'8'}px;"></div>
     ${allOutOfRange ? `<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;margin-bottom:12px;">
       <div style="color:#b91c1c;font-size:0.85rem;margin-bottom:8px;">Your location is more than 40 km from all our stores. For long-distance orders, please reach out to us on WhatsApp and we'll arrange delivery for you.</div>
       <a href="https://wa.me/917975218850?text=Hi%20Krispie%27s%21%20I%27d%20like%20to%20place%20an%20order%20but%20I%27m%20outside%20your%2040%20km%20delivery%20range.%20Can%20you%20help%20me%3F" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:#25D366;color:#fff;padding:7px 14px;border-radius:6px;font-size:0.85rem;font-weight:600;text-decoration:none;">
@@ -1543,7 +1539,7 @@ function _chkDeliveryHTML() {
         Chat on WhatsApp
       </a>
     </div>` : ''}
-    <div class="chk-stores-label">${hasLoc ? 'Nearest stores to you:' : 'Select your delivery store:'}</div>
+    <div class="chk-stores-label">${hasLoc ? 'Nearest stores to you:' : 'Pin your location above to see stores:'}</div>
     <div class="chk-store-list">
       ${storeList.map((s, i) => {
         const oob = hasLoc && s.km !== null && s.km > MAX_DELIVERY_KM;
@@ -1636,6 +1632,98 @@ function _chkSetMode(mode) {
   _chkRenderDelivSection();
 }
 
+/* ── Map pin location picker ── */
+let _chkMap = null;
+let _chkMapMarker = null;
+const _CHK_MAP_CENTER = [17.385, 78.4867]; // Hyderabad
+
+async function _chkLoadLeaflet() {
+  if (window.L) return;
+  if (!document.getElementById('leaflet-css')) {
+    const link = document.createElement('link');
+    link.id = 'leaflet-css';
+    link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(link);
+  }
+  await new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+async function _chkInitMap() {
+  if (_chkMap) { _chkMap.invalidateSize(); return; }
+  const mapEl = document.getElementById('chkLeafletMap');
+  if (!mapEl) return;
+  try { await _chkLoadLeaflet(); } catch (_) { return; }
+  if (!window.L || !document.getElementById('chkLeafletMap')) return;
+
+  const center = _chkDelivery.lat !== null
+    ? [_chkDelivery.lat, _chkDelivery.lng]
+    : _CHK_MAP_CENTER;
+
+  _chkMap = window.L.map('chkLeafletMap', { zoomControl: true }).setView(center, 13);
+  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(_chkMap);
+
+  /* gold dot markers for each store */
+  const storeIcon = window.L.divIcon({
+    html: '<div style="width:12px;height:12px;background:#C9A870;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>',
+    className: '', iconSize: [12, 12], iconAnchor: [6, 6]
+  });
+  STORES.forEach(s => {
+    window.L.marker([s.lat, s.lng], { icon: storeIcon }).addTo(_chkMap)
+      .bindTooltip("Krispie's " + s.name, { direction: 'top' });
+  });
+
+  /* draggable customer pin */
+  _chkMapMarker = window.L.marker(center, {
+    draggable: true,
+    title: 'Drag to your delivery location'
+  }).addTo(_chkMap)
+    .bindTooltip('Your delivery location — drag me!', { permanent: false, direction: 'top' });
+
+  _chkMapMarker.on('dragend', function(e) {
+    const p = e.target.getLatLng();
+    _chkApplyMapLoc(p.lat, p.lng);
+  });
+
+  _chkMap.on('click', function(e) {
+    _chkMapMarker.setLatLng(e.latlng);
+    _chkApplyMapLoc(e.latlng.lat, e.latlng.lng);
+  });
+
+  if (_chkDelivery.lat !== null) _chkRenderDelivSection();
+}
+
+function _chkApplyMapLoc(lat, lng) {
+  _chkDelivery.lat = lat;
+  _chkDelivery.lng = lng;
+  const nearest = STORES.map(s => {
+    const km = haversine(lat, lng, s.lat, s.lng);
+    return { ...s, km, fee: deliveryFee(km) };
+  }).sort((a, b) => a.km - b.km)[0];
+  if (nearest.km <= MAX_DELIVERY_KM) {
+    _chkDelivery.store = nearest.name;
+    _chkDelivery.km    = nearest.km;
+    _chkDelivery.fee   = nearest.fee;
+  } else {
+    _chkDelivery.store = null;
+    _chkDelivery.km    = nearest.km;
+    _chkDelivery.fee   = 0;
+  }
+  const statusEl = document.getElementById('chkLocStatus');
+  if (statusEl) statusEl.textContent = nearest.km <= MAX_DELIVERY_KM
+    ? '📍 ' + nearest.km.toFixed(1) + ' km from ' + nearest.name
+    : '';
+  _chkRenderDelivSection();
+}
+
 /* ── Location detection ── */
 function _chkDetectLoc() {
   const statusEl = document.getElementById('chkLocStatus');
@@ -1651,11 +1739,17 @@ function _chkDetectLoc() {
 
   navigator.geolocation.getCurrentPosition(
     pos => {
-      _chkDelivery.lat = pos.coords.latitude;
-      _chkDelivery.lng = pos.coords.longitude;
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      _chkDelivery.lat = lat;
+      _chkDelivery.lng = lng;
+      /* move the map marker to the detected location */
+      if (_chkMap && _chkMapMarker) {
+        _chkMapMarker.setLatLng([lat, lng]);
+        _chkMap.setView([lat, lng], 14);
+      }
       /* auto-select nearest store only if within delivery range */
       const nearest = STORES.map(s => {
-        const km = haversine(_chkDelivery.lat, _chkDelivery.lng, s.lat, s.lng);
+        const km = haversine(lat, lng, s.lat, s.lng);
         return { ...s, km, fee: deliveryFee(km) };
       }).sort((a, b) => a.km - b.km)[0];
       if (nearest.km <= MAX_DELIVERY_KM) {
@@ -1667,6 +1761,9 @@ function _chkDetectLoc() {
         _chkDelivery.km    = nearest.km;
         _chkDelivery.fee   = 0;
       }
+      const statusEl = document.getElementById('chkLocStatus');
+      if (btn) { btn.textContent = '📍 Re-detect My Location'; btn.disabled = false; }
+      if (statusEl) statusEl.textContent = `📍 ${nearest.km.toFixed(1)} km from ${nearest.name}`;
       _chkRenderDelivSection();
     },
     err => {
