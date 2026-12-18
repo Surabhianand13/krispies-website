@@ -1043,9 +1043,10 @@ function deliveryFee(km) {
   if (km <= 10) return 150;
   if (km <= 15) return 200;
   if (km <= 20) return 500;
+  if (km <= 30) return 700;
   return 1000;
 }
-const MAX_DELIVERY_KM = 30;
+const MAX_DELIVERY_KM = 40;
 
 /* ── State ── */
 let _chkProduct  = null;
@@ -1535,8 +1536,12 @@ function _chkDeliveryHTML() {
       📍 ${hasLoc ? 'Re-detect My Location' : 'Use My Current Location'}
     </button>
     <div class="chk-loc-status" id="chkLocStatus" style="margin-bottom:${hasLoc?'0':'8'}px;"></div>
-    ${allOutOfRange ? `<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;color:#b91c1c;font-size:0.85rem;margin-bottom:12px;">
-      Sorry, we only deliver within 30 km of our stores. Your location is outside our delivery area — please select <strong>Store Pickup</strong> instead, or contact us to arrange.
+    ${allOutOfRange ? `<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;margin-bottom:12px;">
+      <div style="color:#b91c1c;font-size:0.85rem;margin-bottom:8px;">Your location is more than 40 km from all our stores. For long-distance orders, please reach out to us on WhatsApp and we'll arrange delivery for you.</div>
+      <a href="https://wa.me/917975218850?text=Hi%20Krispie%27s%21%20I%27d%20like%20to%20place%20an%20order%20but%20I%27m%20outside%20your%2040%20km%20delivery%20range.%20Can%20you%20help%20me%3F" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:#25D366;color:#fff;padding:7px 14px;border-radius:6px;font-size:0.85rem;font-weight:600;text-decoration:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.124.555 4.118 1.528 5.845L0 24l6.335-1.508A11.942 11.942 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.797 9.797 0 01-5.001-1.368l-.359-.214-3.72.886.936-3.618-.234-.372A9.775 9.775 0 012.182 12C2.182 6.584 6.584 2.182 12 2.182S21.818 6.584 21.818 12 17.416 21.818 12 21.818z"/></svg>
+        Chat on WhatsApp
+      </a>
     </div>` : ''}
     <div class="chk-stores-label">${hasLoc ? 'Nearest stores to you:' : 'Select your delivery store:'}</div>
     <div class="chk-store-list">
@@ -1546,7 +1551,7 @@ function _chkDeliveryHTML() {
           ${oob ? 'style="opacity:0.4;cursor:not-allowed;"' : `onclick="_chkSelectStore('${s.name}', ${s.km !== null ? s.km.toFixed(3) : 5}, ${s.fee})"`}>
           <div class="chk-store-card__name">${hasLoc && i===0 && !oob?'&#9733; ':''}<strong>${s.name}</strong></div>
           <div class="chk-store-card__dist">${s.km !== null ? s.km.toFixed(1)+' km away' : 'Hyderabad'}</div>
-          <div class="chk-store-card__fee">${oob ? '<span style="color:#b91c1c;font-size:0.8em;">Outside 30 km range</span>' : hasLoc ? '&#8377;'+s.fee+' delivery' : 'from &#8377;30'}</div>
+          <div class="chk-store-card__fee">${oob ? '<span style="color:#b91c1c;font-size:0.8em;">Outside 40 km range</span>' : hasLoc ? '&#8377;'+s.fee+' delivery' : 'from &#8377;30'}</div>
         </div>`;
       }).join('')}
     </div>`;
@@ -1711,7 +1716,7 @@ async function _chkPincodeCheck() {
       _chkDelivery.store = null;
       _chkDelivery.km    = nearest.km;
       _chkDelivery.fee   = 0;
-      if (statusEl) statusEl.textContent = `Your pincode is ${nearest.km.toFixed(1)} km from our nearest store. We only deliver within 30 km.`;
+      if (statusEl) statusEl.textContent = `Your pincode is ${nearest.km.toFixed(1)} km from our nearest store. We only deliver within 40 km.`;
     }
     _chkRenderDelivSection();
   } catch (_) {
